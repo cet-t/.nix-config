@@ -41,5 +41,6 @@
     fastfetch
     ripgrep
     prettier
+    wl-clipboard
   ];
 }
