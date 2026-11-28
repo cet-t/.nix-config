@@ -15,7 +15,6 @@
   users.users."cet".packages = with pkgs; [
     kdePackages.kate
     discord
-    cloudflared
     claude-code
     gh
   ];
@@ -42,5 +41,6 @@
     ripgrep
     prettier
     wl-clipboard
+    bun
   ];
 }
