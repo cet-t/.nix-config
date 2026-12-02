@@ -5,6 +5,7 @@
     [
       ./hardware-configuration.nix
       ./packages.nix
+      ./servers/mc.nix
     ];
 
   boot.loader.systemd-boot.enable = true;
