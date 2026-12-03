@@ -34,7 +34,7 @@
     tree-sitter
     taplo
     floorp-bin
-    herdr
+    tmux
     antigravity-cli
     taskman
     fastfetch
