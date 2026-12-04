@@ -25,7 +25,6 @@
     neovim
     wget
     git
-    rio
     nushell
     rustup
     fzf

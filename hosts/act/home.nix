@@ -14,7 +14,6 @@ in
   xdg.configFile."nushell/config.nu".source = config.lib.file.mkOutOfStoreSymlink "${dotfilesDir}/nu/config.nu";
   xdg.configFile."nushell/env.nu".source = config.lib.file.mkOutOfStoreSymlink "${dotfilesDir}/nu/env.nu";
   xdg.configFile."nushell/user".source = config.lib.file.mkOutOfStoreSymlink "${dotfilesDir}/nu/user";
-  xdg.configFile."rio".source = config.lib.file.mkOutOfStoreSymlink "${dotfilesDir}/rio";
   xdg.configFile."fontconfig/conf.d/10-hm-fonts.conf".force = true;
 
   home.activation.whatpulse = config.lib.dag.entryBetween [ "reloadSystemd" ] [ "writeBoundary" ] ''
