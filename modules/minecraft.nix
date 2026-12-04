@@ -31,7 +31,7 @@ let
     set -g status-right "C-a d: detach"
   '';
 
-  serverOpts = { name, ... }: {
+  serverOpts = { name, config, ... }: {
     options = {
       enable = mkOption {
         type = types.bool;
@@ -96,6 +96,21 @@ let
           （ゲーム内の /whitelist on|off は次回起動時にこの値へ戻る）
         '';
       };
+      nativeLibs = mkOption {
+        type = types.listOf types.package;
+        default = lib.optionals (config.bedrockPort != null) [
+          pkgs.openssl
+          pkgs.stdenv.cc.cc.lib
+        ];
+        defaultText = lib.literalExpression ''
+          lib.optionals (bedrockPort != null) [ pkgs.openssl pkgs.stdenv.cc.cc.lib ]
+        '';
+        description = ''
+          プラグイン／MOD が同梱するネイティブライブラリ用に LD_LIBRARY_PATH へ渡すパッケージ。
+          NixOS には /usr/lib が無いため必要。Geyser の NetherNet (libdatachannel) は
+          libcrypto.so.3 / libssl.so.3 / libgcc_s.so.1 を要求するので、bedrockPort があれば既定で入る
+        '';
+      };
     };
   };
 
@@ -138,6 +153,9 @@ let
       # tmux のペイン内で動かす本体。終了コードをラッパーに渡す
       paneScript = pkgs.writeShellScript "minecraft-${name}-pane" ''
         cd ${dir}
+        ${lib.optionalString (s.nativeLibs != [ ]) ''
+          export LD_LIBRARY_PATH=${lib.makeLibraryPath s.nativeLibs}''${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}
+        ''}
         ${javaCmd}
         echo $? > ${run}/exit-code
       '';
