@@ -1,7 +1,7 @@
 { config, pkgs, ... }:
 
 let
-  dotfilesDir = "${config.home.homeDirectory}/dotfiles";
+  dotfilesDir = "${config.home.homeDirectory}/nix-config/dotfiles";
   whatpulseAppImage = "${config.home.homeDirectory}/Applications/WhatPulse.AppImage";
 in
 
@@ -11,7 +11,9 @@ in
   home.stateVersion = "26.05";
 
   xdg.configFile."nvim".source = config.lib.file.mkOutOfStoreSymlink "${dotfilesDir}/nvim";
-  xdg.configFile."nushell".source = config.lib.file.mkOutOfStoreSymlink "${dotfilesDir}/nu";
+  xdg.configFile."nushell/config.nu".source = config.lib.file.mkOutOfStoreSymlink "${dotfilesDir}/nu/config.nu";
+  xdg.configFile."nushell/env.nu".source = config.lib.file.mkOutOfStoreSymlink "${dotfilesDir}/nu/env.nu";
+  xdg.configFile."nushell/user".source = config.lib.file.mkOutOfStoreSymlink "${dotfilesDir}/nu/user";
   xdg.configFile."rio".source = config.lib.file.mkOutOfStoreSymlink "${dotfilesDir}/rio";
   xdg.configFile."fontconfig/conf.d/10-hm-fonts.conf".force = true;
 
