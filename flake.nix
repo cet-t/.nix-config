@@ -12,7 +12,7 @@
             inputs.nixpkgs.follows = "nixpkgs";
         };
         taskman = {
-            url = "github:cet-t/taskman";
+            url = "github:cet-t/taskman-nix";
             inputs.nixpkgs.follows = "nixpkgs";
         };
     };

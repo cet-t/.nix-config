@@ -75,13 +75,13 @@
         "lastModified": 1795619777,
         "narHash": "sha256-lj5nHbvhKzH215w0184s/M+0DwTB9iRnxpeRxFbx4Oo=",
         "owner": "cet-t",
-        "repo": "taskman",
+        "repo": "taskman-nix",
         "rev": "4347653fc47999f1586c1807cbccb2c3aa95f8e8",
         "type": "github"
       },
       "original": {
         "owner": "cet-t",
-        "repo": "taskman",
+        "repo": "taskman-nix",
         "type": "github"
       }
     }
