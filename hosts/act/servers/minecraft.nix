@@ -13,5 +13,32 @@
       memoryMax = "6G";
       port = 25565;
     };
+
+    roujinkaix = {
+      jar = "paper-26.3-273.jar";
+      java = pkgs.jdk25; # Paper 26.3 は Java 25 以上
+      memory = "3G";
+      memoryMax = "5G";
+      port = 25566;
+      bedrockPort = 19132;
+      jvmArgs = [
+        "-XX:+UseCompactObjectHeaders"
+        "-XX:+AlwaysPreTouch"
+        "-XX:+DisableExplicitGC"
+        "-XX:+PerfDisableSharedMem"
+        "-XX:+UnlockExperimentalVMOptions"
+        "-XX:+UseG1GC"
+        "-XX:G1HeapRegionSize=8M"
+        "-XX:G1MaxNewSizePercent=40"
+        "-XX:G1MixedGCCountTarget=4"
+        "-XX:G1MixedGCLiveThresholdPercent=90"
+        "-XX:G1NewSizePercent=30"
+        "-XX:G1RSetUpdatingPauseTimePercent=5"
+        "-XX:G1ReservePercent=20"
+        "-XX:InitiatingHeapOccupancyPercent=15"
+        "-XX:MaxTenuringThreshold=1"
+        "-XX:SurvivorRatio=32"
+      ];
+    };
   };
 }

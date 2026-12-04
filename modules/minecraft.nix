@@ -69,10 +69,16 @@ let
         type = types.port;
         description = "待ち受けポート。起動時に server.properties の server-port をこの値で上書きする";
       };
+      bedrockPort = mkOption {
+        type = types.nullOr types.port;
+        default = null;
+        example = 19132;
+        description = "Geyser（統合版）の待ち受けポート。TCP/UDP 両方を開ける。Geyser の config.yml の bedrock.port と合わせる";
+      };
       openFirewall = mkOption {
         type = types.bool;
         default = true;
-        description = "port をファイアウォールで開ける";
+        description = "port / bedrockPort をファイアウォールで開ける";
       };
     };
   };
@@ -158,7 +164,7 @@ let
   # tmux 風のコンソール操作: mcon ls / mcon a [-t name]
   console = pkgs.writeShellScriptBin "mcon" ''
     servers=(${lib.escapeShellArgs names})
-    declare -A ports=(${lib.concatStringsSep " " (lib.mapAttrsToList (n: s: "[${n}]=${toString s.port}") servers)})
+    declare -A ports=(${lib.concatStringsSep " " (lib.mapAttrsToList (n: s: "[${n}]=${lib.escapeShellArg (toString s.port + lib.optionalString (s.bedrockPort != null) ", bedrock ${toString s.bedrockPort}")}") servers)})
 
     usage() {
       cat >&2 <<USAGE
@@ -222,12 +228,12 @@ in
   config = lib.mkIf (servers != { }) {
     assertions =
       let
-        ports = lib.mapAttrsToList (_: s: s.port) servers;
+        ports = lib.concatLists (lib.mapAttrsToList (_: s: [ s.port ] ++ lib.optional (s.bedrockPort != null) s.bedrockPort) servers);
       in
       [
         {
           assertion = lib.length ports == lib.length (lib.unique ports);
-          message = "services.mcServers: port が重複しています";
+          message = "services.mcServers: port / bedrockPort が重複しています";
         }
       ];
 
@@ -237,8 +243,19 @@ in
     };
     users.groups.minecraft = { };
 
-    networking.firewall.allowedTCPPorts =
-      lib.mapAttrsToList (_: s: s.port) (lib.filterAttrs (_: s: s.openFirewall) servers);
+    # jar を置く前でもデータディレクトリが存在するように
+    # （StateDirectory は起動時にしか作られず、jar が無いと起動しないため）
+    systemd.tmpfiles.rules = map (name: "d ${dataDir name} 0700 minecraft minecraft -") names;
+
+    networking.firewall =
+      let
+        open = lib.attrValues (lib.filterAttrs (_: s: s.openFirewall) servers);
+        bedrock = lib.concatMap (s: lib.optional (s.bedrockPort != null) s.bedrockPort) open;
+      in
+      {
+        allowedTCPPorts = map (s: s.port) open ++ bedrock;
+        allowedUDPPorts = bedrock;
+      };
 
     environment.systemPackages = [ console ];
 
