@@ -55,6 +55,11 @@
 
   services.printing.enable = true;
   services.openssh.enable = true;
+  # 外部からの SSH は Tailscale 経由（ポート開放なし）。初回のみ sudo tailscale up でログイン
+  services.tailscale = {
+    enable = true;
+    openFirewall = true; # UDP 41641: 端末間の直接接続（P2P）用。無くても中継経由で繋がる
+  };
   services.pulseaudio.enable = false;
   security.rtkit.enable = true;
   services.pipewire = {
