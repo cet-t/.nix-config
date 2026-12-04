@@ -1,4 +1,4 @@
-{ pkgs, lib, herdr, antigravity-cli, taskman, ... }:
+{ pkgs, lib, antigravity-cli, taskman, ... }:
 
 {
   # nixpkgs の claude-code は release ブランチだと数ヶ月遅れるので、
