@@ -1,7 +1,7 @@
 # Minecraft サーバーを複数台動かすためのモジュール。
 # サーバーごとに minecraft-<name>.service / /var/lib/minecraft-<name> / tmux セッションを作る。
 # jar とワールドデータは /var/lib/minecraft-<name>/ に手動で配置する（jar が無ければ起動しない）。
-# コンソール: mc-console [name]   (C-a d で detach)
+# コンソール: mcon ls / mcon a [-t name]   (C-a d で detach)
 { config, lib, pkgs, ... }:
 
 let
@@ -155,22 +155,61 @@ let
       };
     };
 
-  console = pkgs.writeShellScriptBin "mc-console" ''
+  # tmux 風のコンソール操作: mcon ls / mcon a [-t name]
+  console = pkgs.writeShellScriptBin "mcon" ''
     servers=(${lib.escapeShellArgs names})
-    name="''${1:-}"
-    if [ -z "$name" ]; then
-      if [ ''${#servers[@]} -eq 1 ]; then
-        name="''${servers[0]}"
-      else
-        echo "usage: mc-console <name>   (servers: ''${servers[*]})" >&2
-        exit 1
-      fi
-    fi
-    case " ''${servers[*]} " in
-      *" $name "*) ;;
-      *) echo "unknown server: $name   (servers: ''${servers[*]})" >&2; exit 1 ;;
+    declare -A ports=(${lib.concatStringsSep " " (lib.mapAttrsToList (n: s: "[${n}]=${toString s.port}") servers)})
+
+    usage() {
+      cat >&2 <<USAGE
+    usage: mcon ls                 サーバー一覧と状態を表示
+           mcon a [-t <name>]      コンソールに入る（1 台だけなら -t 省略可、C-a d で抜ける）
+    servers: ''${servers[*]}
+    USAGE
+    }
+
+    status() { ${config.systemd.package}/bin/systemctl is-active "minecraft-$1" 2>/dev/null; }
+
+    cmd="''${1:-}"
+    [ $# -gt 0 ] && shift
+
+    case "$cmd" in
+      ls|list|list-sessions)
+        for n in "''${servers[@]}"; do
+          echo "$n: port ''${ports[$n]} ($(status "$n"))"
+        done
+        ;;
+      a|at|attach|attach-session)
+        name=""
+        while getopts "t:" opt; do
+          case "$opt" in
+            t) name="$OPTARG" ;;
+            *) usage; exit 1 ;;
+          esac
+        done
+        if [ -z "$name" ]; then
+          if [ ''${#servers[@]} -eq 1 ]; then
+            name="''${servers[0]}"
+          else
+            echo "mcon: -t <name> を指定してください" >&2; usage; exit 1
+          fi
+        fi
+        if [ -z "''${ports[$name]+x}" ]; then
+          echo "mcon: unknown server: $name" >&2; usage; exit 1
+        fi
+        st="$(status "$name")"
+        if [ "$st" != active ]; then
+          echo "mcon: $name is not running ($st)" >&2; exit 1
+        fi
+        exec sudo -u minecraft ${pkgs.tmux}/bin/tmux -S "/run/minecraft-$name/tmux.sock" attach -t "$name"
+        ;;
+      ""|-h|--help|help)
+        usage
+        ;;
+      *)
+        echo "mcon: unknown command: $cmd" >&2; usage; exit 1
+        ;;
     esac
-    exec sudo -u minecraft ${pkgs.tmux}/bin/tmux -S "/run/minecraft-$name/tmux.sock" attach -t "$name"
   '';
 in
 {
