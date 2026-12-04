@@ -80,6 +80,14 @@ let
         default = true;
         description = "port / bedrockPort をファイアウォールで開ける";
       };
+      eula = mkOption {
+        type = types.bool;
+        default = true;
+        description = ''
+          Minecraft EULA (https://aka.ms/MinecraftEULA) に同意し、起動時に eula.txt を eula=true にする。
+          false にすると eula.txt には触らない
+        '';
+      };
     };
   };
 
@@ -95,15 +103,20 @@ let
         "-Duser.home=${dir}"
       ] ++ s.jvmArgs ++ [ "-jar" s.jar "nogui" ]);
 
-      # server-port を Nix 側の設定に合わせる（無ければ追記）
-      syncPort = pkgs.writeShellScript "minecraft-${name}-sync-port" ''
+      # 起動前の準備
+      # - server-port を Nix 側の設定に合わせる（初回で server.properties が無ければ作る。
+      #   残りの項目はサーバーが既定値で補う）
+      # - eula = true なら eula.txt を同意済みにする
+      prepare = pkgs.writeShellScript "minecraft-${name}-prepare" ''
         props=${dir}/server.properties
-        [ -f "$props" ] || exit 0
-        if ${pkgs.gnugrep}/bin/grep -q '^server-port=' "$props"; then
+        if [ -f "$props" ] && ${pkgs.gnugrep}/bin/grep -q '^server-port=' "$props"; then
           ${pkgs.gnused}/bin/sed -i 's/^server-port=.*/server-port=${toString s.port}/' "$props"
         else
           echo 'server-port=${toString s.port}' >> "$props"
         fi
+        ${lib.optionalString s.eula ''
+          echo 'eula=true' > ${dir}/eula.txt
+        ''}
       '';
 
       # tmux のペイン内で動かす本体。終了コードをラッパーに渡す
@@ -140,7 +153,7 @@ let
         RuntimeDirectory = "minecraft-${name}";
         WorkingDirectory = dir;
         Environment = [ "HOME=${dir}" ];
-        ExecStartPre = syncPort;
+        ExecStartPre = prepare;
         ExecStart = startScript;
         ExecStop = stopScript;
 
@@ -161,20 +174,38 @@ let
       };
     };
 
-  # tmux 風のコンソール操作: mcon ls / mcon a [-t name]
+  # tmux 風のコンソール操作: mcon ls / mcon a [-t name] / mcon log [-t name] [-f] [-n N]
   console = pkgs.writeShellScriptBin "mcon" ''
     servers=(${lib.escapeShellArgs names})
     declare -A ports=(${lib.concatStringsSep " " (lib.mapAttrsToList (n: s: "[${n}]=${lib.escapeShellArg (toString s.port + lib.optionalString (s.bedrockPort != null) ", bedrock ${toString s.bedrockPort}")}") servers)})
 
     usage() {
       cat >&2 <<USAGE
-    usage: mcon ls                 サーバー一覧と状態を表示
-           mcon a [-t <name>]      コンソールに入る（1 台だけなら -t 省略可、C-a d で抜ける）
+    usage: mcon ls                         サーバー一覧と状態を表示
+           mcon a [-t <name>]              コンソールに入る（C-a d で抜ける）
+           mcon log [-t <name>] [-f] [-n N]
+                                           logs/latest.log を表示（-f: 追従, -n: 行数, 既定 50）
+    サーバーが 1 台だけなら -t は省略可
     servers: ''${servers[*]}
     USAGE
     }
 
     status() { ${config.systemd.package}/bin/systemctl is-active "minecraft-$1" 2>/dev/null; }
+
+    # -t の値を検証して name に入れる（省略時は 1 台だけならそれ）
+    resolve() {
+      name="$1"
+      if [ -z "$name" ]; then
+        if [ ''${#servers[@]} -eq 1 ]; then
+          name="''${servers[0]}"
+        else
+          echo "mcon: -t <name> を指定してください" >&2; usage; exit 1
+        fi
+      fi
+      if [ -z "''${ports[$name]+x}" ]; then
+        echo "mcon: unknown server: $name" >&2; usage; exit 1
+      fi
+    }
 
     cmd="''${1:-}"
     [ $# -gt 0 ] && shift
@@ -186,28 +217,33 @@ let
         done
         ;;
       a|at|attach|attach-session)
-        name=""
+        target=""
         while getopts "t:" opt; do
           case "$opt" in
-            t) name="$OPTARG" ;;
+            t) target="$OPTARG" ;;
             *) usage; exit 1 ;;
           esac
         done
-        if [ -z "$name" ]; then
-          if [ ''${#servers[@]} -eq 1 ]; then
-            name="''${servers[0]}"
-          else
-            echo "mcon: -t <name> を指定してください" >&2; usage; exit 1
-          fi
-        fi
-        if [ -z "''${ports[$name]+x}" ]; then
-          echo "mcon: unknown server: $name" >&2; usage; exit 1
-        fi
+        resolve "$target"
         st="$(status "$name")"
         if [ "$st" != active ]; then
-          echo "mcon: $name is not running ($st)" >&2; exit 1
+          echo "mcon: $name is not running ($st)。理由は mcon log -t $name で確認" >&2; exit 1
         fi
         exec sudo -u minecraft ${pkgs.tmux}/bin/tmux -S "/run/minecraft-$name/tmux.sock" attach -t "$name"
+        ;;
+      log|logs)
+        target=""; follow=(); lines=50
+        while getopts "t:fn:" opt; do
+          case "$opt" in
+            t) target="$OPTARG" ;;
+            f) follow=(-F) ;;
+            n) lines="$OPTARG" ;;
+            *) usage; exit 1 ;;
+          esac
+        done
+        resolve "$target"
+        # -F: 再起動で latest.log が作り直されても追従する
+        exec sudo -u minecraft ${pkgs.coreutils}/bin/tail -n "$lines" "''${follow[@]}" "/var/lib/minecraft-$name/logs/latest.log"
         ;;
       ""|-h|--help|help)
         usage
