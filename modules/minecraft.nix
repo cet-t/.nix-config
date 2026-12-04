@@ -143,10 +143,17 @@ let
       '';
 
       # systemd のメインプロセス。セッション終了まで待ち、Java の終了コードで終わる
+      # ゲームの出力は tmux 側に出るので、logs/latest.log を追ってジャーナルにも流す
+      # （sudo なしで journalctl -u minecraft-<name> / mcon log で読めるように）
       startScript = pkgs.writeShellScript "minecraft-${name}-start" ''
         rm -f ${run}/exit-code
+        # -n 0 -F: 起動時に作り直される新しい latest.log を先頭から追う
+        ${pkgs.coreutils}/bin/tail -n 0 -F ${dir}/logs/latest.log 2>/dev/null &
+        logpid=$!
         ${tmux} -f ${tmuxConf} new-session -d -s ${name} ${paneScript}
         while ${tmux} has-session -t ${name} 2>/dev/null; do sleep 1; done
+        sleep 1
+        kill "$logpid" 2>/dev/null
         exit "$(cat ${run}/exit-code 2>/dev/null || echo 1)"
       '';
 
@@ -200,7 +207,7 @@ let
     usage: mcon ls                         サーバー一覧と状態を表示
            mcon a [-t <name>]              コンソールに入る（C-a d で抜ける）
            mcon log [-t <name>] [-f] [-n N]
-                                           logs/latest.log を表示（-f: 追従, -n: 行数, 既定 50）
+                                           ゲームログを表示（-f: 追従, -n: 行数, 既定 50）
     サーバーが 1 台だけなら -t は省略可
     servers: ''${servers[*]}
     USAGE
@@ -252,14 +259,14 @@ let
         while getopts "t:fn:" opt; do
           case "$opt" in
             t) target="$OPTARG" ;;
-            f) follow=(-F) ;;
+            f) follow=(-f) ;;
             n) lines="$OPTARG" ;;
             *) usage; exit 1 ;;
           esac
         done
         resolve "$target"
-        # -F: 再起動で latest.log が作り直されても追従する
-        exec sudo -u minecraft ${pkgs.coreutils}/bin/tail -n "$lines" "''${follow[@]}" "/var/lib/minecraft-$name/logs/latest.log"
+        # ゲームログはジャーナルに転送しているので sudo 不要
+        exec ${config.systemd.package}/bin/journalctl -u "minecraft-$name" -o cat -n "$lines" "''${follow[@]}"
         ;;
       ""|-h|--help|help)
         usage
