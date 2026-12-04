@@ -88,6 +88,14 @@ let
           false にすると eula.txt には触らない
         '';
       };
+      whitelist = mkOption {
+        type = types.bool;
+        default = false;
+        description = ''
+          ホワイトリストを有効にする。起動時に server.properties の white-list / enforce-whitelist をこの値で上書きする
+          （ゲーム内の /whitelist on|off は次回起動時にこの値へ戻る）
+        '';
+      };
     };
   };
 
@@ -104,16 +112,24 @@ let
       ] ++ s.jvmArgs ++ [ "-jar" s.jar "nogui" ]);
 
       # 起動前の準備
-      # - server-port を Nix 側の設定に合わせる（初回で server.properties が無ければ作る。
+      # - server.properties の Nix 管理項目を上書きする（初回でファイルが無ければ作る。
       #   残りの項目はサーバーが既定値で補う）
       # - eula = true なら eula.txt を同意済みにする
+      managedProps = {
+        server-port = toString s.port;
+        white-list = lib.boolToString s.whitelist;
+        enforce-whitelist = lib.boolToString s.whitelist;
+      };
       prepare = pkgs.writeShellScript "minecraft-${name}-prepare" ''
         props=${dir}/server.properties
-        if [ -f "$props" ] && ${pkgs.gnugrep}/bin/grep -q '^server-port=' "$props"; then
-          ${pkgs.gnused}/bin/sed -i 's/^server-port=.*/server-port=${toString s.port}/' "$props"
-        else
-          echo 'server-port=${toString s.port}' >> "$props"
-        fi
+        setprop() {
+          if [ -f "$props" ] && ${pkgs.gnugrep}/bin/grep -q "^$1=" "$props"; then
+            ${pkgs.gnused}/bin/sed -i "s/^$1=.*/$1=$2/" "$props"
+          else
+            echo "$1=$2" >> "$props"
+          fi
+        }
+        ${lib.concatStringsSep "\n" (lib.mapAttrsToList (k: v: "setprop ${k} ${v}") managedProps)}
         ${lib.optionalString s.eula ''
           echo 'eula=true' > ${dir}/eula.txt
         ''}
