@@ -1,0 +1,208 @@
+# Minecraft サーバーを複数台動かすためのモジュール。
+# サーバーごとに minecraft-<name>.service / /var/lib/minecraft-<name> / tmux セッションを作る。
+# jar とワールドデータは /var/lib/minecraft-<name>/ に手動で配置する（jar が無ければ起動しない）。
+# コンソール: mc-console [name]   (C-a d で detach)
+{ config, lib, pkgs, ... }:
+
+let
+  inherit (lib) mkOption types;
+
+  cfg = config.services.mcServers;
+  servers = lib.filterAttrs (_: s: s.enable) cfg;
+  names = lib.attrNames servers;
+
+  dataDir = name: "/var/lib/minecraft-${name}";
+  runDir = name: "/run/minecraft-${name}";
+  tmuxFor = name: "${pkgs.tmux}/bin/tmux -S ${runDir name}/tmux.sock";
+
+  tmuxConf = pkgs.writeText "minecraft-tmux.conf" ''
+    # minecraft ユーザーのログインシェルは nologin なので明示する
+    set -g default-shell ${pkgs.bash}/bin/bash
+    set -g default-terminal "tmux-256color"
+    set -g history-limit 50000
+    set -g mouse on
+    # 普段使いの tmux (C-b) の中から attach しても操作が被らないように
+    set -g prefix C-a
+    unbind C-b
+    bind C-a send-prefix
+    set -g status-style "bg=green,fg=black"
+    set -g status-left "[minecraft:#S] "
+    set -g status-left-length 30
+    set -g status-right "C-a d: detach"
+  '';
+
+  serverOpts = { name, ... }: {
+    options = {
+      enable = mkOption {
+        type = types.bool;
+        default = true;
+        description = "このサーバーを有効にする";
+      };
+      jar = mkOption {
+        type = types.str;
+        example = "mohist-1.20.1-46ca7304-server.jar";
+        description = "${dataDir name} からの相対パスで指定するサーバー jar";
+      };
+      java = mkOption {
+        type = types.package;
+        default = pkgs.jdk21;
+        defaultText = lib.literalExpression "pkgs.jdk21";
+        description = "使用する JDK（1.20.5+: jdk21, 1.18〜1.20.4: jdk17）";
+      };
+      memory = mkOption {
+        type = types.str;
+        default = "4G";
+        description = "ヒープサイズ（-Xms / -Xmx）";
+      };
+      memoryMax = mkOption {
+        type = types.nullOr types.str;
+        default = null;
+        example = "6G";
+        description = "systemd の MemoryMax。memory より 2G 程度多めにする";
+      };
+      jvmArgs = mkOption {
+        type = types.listOf types.str;
+        default = [ ];
+        description = "追加の JVM 引数";
+      };
+      port = mkOption {
+        type = types.port;
+        description = "待ち受けポート。起動時に server.properties の server-port をこの値で上書きする";
+      };
+      openFirewall = mkOption {
+        type = types.bool;
+        default = true;
+        description = "port をファイアウォールで開ける";
+      };
+    };
+  };
+
+  mkService = name: s:
+    let
+      tmux = tmuxFor name;
+      run = runDir name;
+      dir = dataDir name;
+      javaCmd = lib.escapeShellArgs ([
+        "${s.java}/bin/java"
+        "-Xms${s.memory}"
+        "-Xmx${s.memory}"
+        "-Duser.home=${dir}"
+      ] ++ s.jvmArgs ++ [ "-jar" s.jar "nogui" ]);
+
+      # server-port を Nix 側の設定に合わせる（無ければ追記）
+      syncPort = pkgs.writeShellScript "minecraft-${name}-sync-port" ''
+        props=${dir}/server.properties
+        [ -f "$props" ] || exit 0
+        if ${pkgs.gnugrep}/bin/grep -q '^server-port=' "$props"; then
+          ${pkgs.gnused}/bin/sed -i 's/^server-port=.*/server-port=${toString s.port}/' "$props"
+        else
+          echo 'server-port=${toString s.port}' >> "$props"
+        fi
+      '';
+
+      # tmux のペイン内で動かす本体。終了コードをラッパーに渡す
+      paneScript = pkgs.writeShellScript "minecraft-${name}-pane" ''
+        cd ${dir}
+        ${javaCmd}
+        echo $? > ${run}/exit-code
+      '';
+
+      # systemd のメインプロセス。セッション終了まで待ち、Java の終了コードで終わる
+      startScript = pkgs.writeShellScript "minecraft-${name}-start" ''
+        rm -f ${run}/exit-code
+        ${tmux} -f ${tmuxConf} new-session -d -s ${name} ${paneScript}
+        while ${tmux} has-session -t ${name} 2>/dev/null; do sleep 1; done
+        exit "$(cat ${run}/exit-code 2>/dev/null || echo 1)"
+      '';
+
+      stopScript = pkgs.writeShellScript "minecraft-${name}-stop" ''
+        ${tmux} send-keys -t ${name} C-u stop Enter 2>/dev/null || exit 0
+        while kill -0 "$MAINPID" 2>/dev/null; do sleep 1; done
+      '';
+    in
+    {
+      description = "Minecraft server (${name})";
+      wantedBy = [ "multi-user.target" ];
+      wants = [ "network-online.target" ];
+      after = [ "network-online.target" ];
+      unitConfig.ConditionPathExists = "${dir}/${s.jar}";
+
+      serviceConfig = {
+        User = "minecraft";
+        Group = "minecraft";
+        StateDirectory = "minecraft-${name}";
+        RuntimeDirectory = "minecraft-${name}";
+        WorkingDirectory = dir;
+        Environment = [ "HOME=${dir}" ];
+        ExecStartPre = syncPort;
+        ExecStart = startScript;
+        ExecStop = stopScript;
+
+        Restart = "on-failure";
+        RestartSec = "10s";
+        TimeoutStopSec = "180s";
+        SuccessExitStatus = [ 0 143 ];
+        MemoryMax = lib.mkIf (s.memoryMax != null) s.memoryMax;
+
+        NoNewPrivileges = true;
+        PrivateTmp = true;
+        ProtectSystem = "strict";
+        ProtectHome = true;
+        ProtectKernelTunables = true;
+        ProtectKernelModules = true;
+        ProtectControlGroups = true;
+        RestrictSUIDSGID = true;
+      };
+    };
+
+  console = pkgs.writeShellScriptBin "mc-console" ''
+    servers=(${lib.escapeShellArgs names})
+    name="''${1:-}"
+    if [ -z "$name" ]; then
+      if [ ''${#servers[@]} -eq 1 ]; then
+        name="''${servers[0]}"
+      else
+        echo "usage: mc-console <name>   (servers: ''${servers[*]})" >&2
+        exit 1
+      fi
+    fi
+    case " ''${servers[*]} " in
+      *" $name "*) ;;
+      *) echo "unknown server: $name   (servers: ''${servers[*]})" >&2; exit 1 ;;
+    esac
+    exec sudo -u minecraft ${pkgs.tmux}/bin/tmux -S "/run/minecraft-$name/tmux.sock" attach -t "$name"
+  '';
+in
+{
+  options.services.mcServers = mkOption {
+    type = types.attrsOf (types.submodule serverOpts);
+    default = { };
+    description = "Minecraft サーバーの一覧。名前ごとに minecraft-<name>.service を作る";
+  };
+
+  config = lib.mkIf (servers != { }) {
+    assertions =
+      let
+        ports = lib.mapAttrsToList (_: s: s.port) servers;
+      in
+      [
+        {
+          assertion = lib.length ports == lib.length (lib.unique ports);
+          message = "services.mcServers: port が重複しています";
+        }
+      ];
+
+    users.users.minecraft = {
+      isSystemUser = true;
+      group = "minecraft";
+    };
+    users.groups.minecraft = { };
+
+    networking.firewall.allowedTCPPorts =
+      lib.mapAttrsToList (_: s: s.port) (lib.filterAttrs (_: s: s.openFirewall) servers);
+
+    environment.systemPackages = [ console ];
+
+    systemd.services = lib.mapAttrs' (name: s: lib.nameValuePair "minecraft-${name}" (mkService name s)) servers;
+  };
+}

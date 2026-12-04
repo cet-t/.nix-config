@@ -5,7 +5,7 @@
     [
       ./hardware-configuration.nix
       ./packages.nix
-      ./servers/mc.nix
+      ./servers/minecraft.nix
     ];
 
   boot.loader.systemd-boot.enable = true;
