@@ -17,29 +17,30 @@
     discord
     claude-code
     gh
+    floorp-bin
+    taskman
+    antigravity-cli
+    clang
+    rustup
+    nodejs_26
+
+    tree-sitter
+    fzf
+    ripgrep
+    taplo
+    prettier
   ];
 
   environment.systemPackages = with pkgs; [
     kdePackages.fcitx5-configtool
+
     vim
     neovim
     wget
     git
     nushell
-    rustup
-    fzf
-    clang
-    nodejs_26
-    tree-sitter
-    taplo
-    floorp-bin
     tmux
-    antigravity-cli
-    taskman
     fastfetch
-    ripgrep
-    prettier
     wl-clipboard
-    bun
   ];
 }
