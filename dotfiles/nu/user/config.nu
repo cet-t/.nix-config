@@ -15,7 +15,7 @@ export-env {
       $env.PWD
     };
     
-    # cet@nixos:~>
+    # cet@cetnix:~>
     $"(ansi green)($user)(ansi reset)@(ansi grey)($host)(ansi reset):(ansi cyan)($dir)(ansi reset)"
   }
 

@@ -16,10 +16,13 @@
     kdePackages.kate
     discord
     claude-code
+    antigravity-cli
+    cloudflared
+
     gh
+    gitui
     floorp-bin
     taskman
-    antigravity-cli
     clang
     rustup
     nodejs_26
