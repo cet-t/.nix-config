@@ -1,10 +1,11 @@
-{ config, pkgs, ... }:
+{ config, lib, pkgs, ... }:
 
 {
   imports =
     [
       ./hardware-configuration.nix
       ./packages.nix
+      ./users.nix
       ./servers/minecraft.nix
     ];
 
@@ -54,11 +55,37 @@
   systemd.targets.hybrid-sleep.enable = false;
 
   services.printing.enable = true;
-  services.openssh.enable = true;
-  # 外部からの SSH は Tailscale 経由（ポート開放なし）。初回のみ sudo tailscale up でログイン
+
+  services.openssh = {
+    enable = true;
+    openFirewall = true;
+    settings = {
+      PermitRootLogin = "no";
+      PasswordAuthentication = false;
+      KbdInteractiveAuthentication = false;
+    };
+    extraConfig = ''
+      Match Address 192.168.1.0/24
+        PasswordAuthentication yes
+        KbdInteractiveAuthentication yes
+    '';
+  };
+  security.pam.services.sshd.unixAuth = lib.mkForce true;
+
+  services.fail2ban = {
+    enable = true;
+    maxretry = 5;
+    bantime = "1h";
+    bantime-increment.enable = true;
+    ignoreIP = [
+      "192.168.1.0/24"
+      "100.64.0.0/10" # Tailscale
+    ];
+  };
+
   services.tailscale = {
     enable = true;
-    openFirewall = true; # UDP 41641: 端末間の直接接続（P2P）用。無くても中継経由で繋がる
+    openFirewall = true;
   };
   services.pulseaudio.enable = false;
   security.rtkit.enable = true;
@@ -67,12 +94,6 @@
     alsa.enable = true;
     alsa.support32Bit = true;
     pulse.enable = true;
-  };
-
-  users.users."cet" = {
-    isNormalUser = true;
-    description = "cet";
-    extraGroups = [ "networkmanager" "wheel" "input" ];
   };
 
   programs.appimage = {
