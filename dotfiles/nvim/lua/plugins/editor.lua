@@ -314,11 +314,265 @@ return {
 		"OXY2DEV/markview.nvim",
 		ft = { "markdown", "markdown_inline" },
 		dependencies = { "nvim-treesitter/nvim-treesitter" },
+		keys = {
+			{ "<leader>mp", "<cmd>Markview toggle<CR>", ft = "markdown", desc = "Markdown preview toggle" },
+			{ "<leader>ms", "<cmd>Markview splitToggle<CR>", ft = "markdown", desc = "Markdown split preview" },
+		},
 		opts = {
 			preview = {
 				modes = { "n", "no", "c" },
 				hybrid_modes = { "i", "v" },
+				icon_provider = "",
+				splitview_winopts = {
+					split = "right",
+				},
+			},
+			markdown = {
+				headings = {
+					enable = true,
+					shift_width = 0,
+
+					heading_1 = {
+						style = "icon",
+						icon = "",
+						sign = "",
+						hl = "MarkviewVSCodeH1",
+					},
+					heading_2 = {
+						style = "icon",
+						icon = "",
+						sign = "",
+						hl = "MarkviewVSCodeH2",
+					},
+					heading_3 = {
+						style = "icon",
+						icon = "",
+						sign = "",
+						hl = "MarkviewVSCodeH3",
+					},
+					heading_4 = {
+						style = "icon",
+						icon = "",
+						sign = "",
+						hl = "MarkviewVSCodeH4",
+					},
+					heading_5 = {
+						style = "icon",
+						icon = "",
+						sign = "",
+						hl = "MarkviewVSCodeH5",
+					},
+					heading_6 = {
+						style = "icon",
+						icon = "",
+						sign = "",
+						hl = "MarkviewVSCodeH6",
+					},
+					setext_1 = {
+						style = "decorated",
+						icon = "",
+						sign = "",
+						hl = "MarkviewVSCodeH1",
+						border = "─",
+						border_hl = "MarkviewVSCodeBorder",
+					},
+					setext_2 = {
+						style = "decorated",
+						icon = "",
+						sign = "",
+						hl = "MarkviewVSCodeH2",
+						border = "─",
+						border_hl = "MarkviewVSCodeBorder",
+					},
+				},
+
+				code_blocks = {
+					enable = true,
+					style = "block",
+					sign = false,
+					min_width = 60,
+					pad_amount = 2,
+					pad_char = " ",
+					label_direction = "right",
+					label_hl = "MarkviewVSCodeCodeLabel",
+					border_hl = "MarkviewVSCodeCode",
+					info_hl = "MarkviewVSCodeCodeLabel",
+					default = {
+						block_hl = "MarkviewVSCodeCode",
+						pad_hl = "MarkviewVSCodeCode",
+					},
+				},
+
+				block_quotes = {
+					enable = true,
+					wrap = true,
+					default = {
+						border = "▎",
+						border_hl = "MarkviewVSCodeQuoteBorder",
+						line_hl = "MarkviewVSCodeQuoteBg",
+					},
+				},
+
+				horizontal_rules = {
+					enable = true,
+					parts = {
+						{
+							type = "repeating",
+							direction = "left",
+							repeat_amount = function(buffer)
+								local utils = require("markview.utils")
+								local win = utils.buf_getwin(buffer)
+								if not win then
+									return vim.o.columns
+								end
+								local width = vim.api.nvim_win_get_width(win)
+								local textoff = vim.fn.getwininfo(win)[1].textoff
+								return math.max(1, width - textoff)
+							end,
+							text = "─",
+							hl = "MarkviewVSCodeBorder",
+						},
+					},
+				},
+
+				list_items = {
+					enable = true,
+					wrap = true,
+					shift_width = 2,
+					marker_minus = {
+						add_padding = true,
+						conceal_on_checkboxes = true,
+						text = "•",
+						hl = "MarkviewVSCodeList",
+					},
+					marker_plus = {
+						add_padding = true,
+						conceal_on_checkboxes = true,
+						text = "•",
+						hl = "MarkviewVSCodeList",
+					},
+					marker_star = {
+						add_padding = true,
+						conceal_on_checkboxes = true,
+						text = "•",
+						hl = "MarkviewVSCodeList",
+					},
+					marker_dot = {
+						add_padding = true,
+						conceal_on_checkboxes = true,
+						hl = "MarkviewVSCodeList",
+					},
+					marker_parenthesis = {
+						add_padding = true,
+						conceal_on_checkboxes = true,
+						hl = "MarkviewVSCodeList",
+					},
+				},
+
+				tables = {
+					enable = true,
+					block_decorator = false,
+					use_virt_lines = false,
+					parts = {
+						top = { " ", " ", " ", " " },
+						header = { " ", " ", " " },
+						separator = { "─", "─", "─", "─" },
+						row = { " ", " ", " " },
+						bottom = { " ", " ", " ", " " },
+						overlap = { "─", "─", "─", "─" },
+						align_left = "─",
+						align_right = "─",
+						align_center = { "─", "─" },
+					},
+					hl = {
+						top = { "MarkviewVSCodeTableBorder", "MarkviewVSCodeTableBorder", "MarkviewVSCodeTableBorder", "MarkviewVSCodeTableBorder" },
+						header = { "MarkviewVSCodeTableBorder", "MarkviewVSCodeTableBorder", "MarkviewVSCodeTableBorder" },
+						separator = { "MarkviewVSCodeTableBorder", "MarkviewVSCodeTableBorder", "MarkviewVSCodeTableBorder", "MarkviewVSCodeTableBorder" },
+						row = { "MarkviewVSCodeTableBorder", "MarkviewVSCodeTableBorder", "MarkviewVSCodeTableBorder" },
+						bottom = { "MarkviewVSCodeTableBorder", "MarkviewVSCodeTableBorder", "MarkviewVSCodeTableBorder", "MarkviewVSCodeTableBorder" },
+						overlap = { "MarkviewVSCodeTableBorder", "MarkviewVSCodeTableBorder", "MarkviewVSCodeTableBorder", "MarkviewVSCodeTableBorder" },
+						align_left = "MarkviewVSCodeTableBorder",
+						align_right = "MarkviewVSCodeTableBorder",
+						align_center = { "MarkviewVSCodeTableBorder", "MarkviewVSCodeTableBorder" },
+					},
+				},
+
+				reference_definitions = {
+					enable = true,
+					default = { icon = "", hl = "MarkviewVSCodeLink" },
+					[".*"] = { priority = 9999, icon = "", hl = "MarkviewVSCodeLink" },
+				},
+			},
+			markdown_inline = {
+				inline_codes = {
+					enable = true,
+					hl = "MarkviewVSCodeInlineCode",
+					padding_left = "",
+					padding_right = "",
+				},
+				checkboxes = {
+					enable = true,
+					checked = {
+						text = "",
+						hl = "MarkviewVSCodeCheckChecked",
+						scope_hl = "Normal",
+					},
+					unchecked = {
+						text = "",
+						hl = "MarkviewVSCodeCheckUnchecked",
+						scope_hl = "Normal",
+					},
+				},
+				hyperlinks = {
+					enable = true,
+					default = { icon = "", hl = "MarkviewVSCodeLink" },
+					[".*"] = { priority = 9999, icon = "", hl = "MarkviewVSCodeLink" },
+				},
+				uri_autolinks = {
+					enable = true,
+					default = { icon = "", hl = "MarkviewVSCodeLink" },
+					[".*"] = { priority = 9999, icon = "", hl = "MarkviewVSCodeLink" },
+				},
+				emails = {
+					enable = true,
+					default = { icon = "", hl = "MarkviewVSCodeLink" },
+					[".*"] = { priority = 9999, icon = "", hl = "MarkviewVSCodeLink" },
+				},
 			},
 		},
+		config = function(_, opts)
+			local function apply_vscode_highlights()
+				local hls = {
+					MarkviewVSCodeH1 = { fg = "#e6edf3", bold = true, underline = true, sp = "#454c59" },
+					MarkviewVSCodeH2 = { fg = "#d8dee9", bold = true, underline = true, sp = "#30363f" },
+					MarkviewVSCodeH3 = { fg = "#c5cdd9", bold = true },
+					MarkviewVSCodeH4 = { fg = "#b5becb", bold = true },
+					MarkviewVSCodeH5 = { fg = "#9ea7b6", bold = true },
+					MarkviewVSCodeH6 = { fg = "#7a818e", bold = true },
+					MarkviewVSCodeBorder = { fg = "#3e4451" },
+					MarkviewVSCodeCode = { bg = "#16191e" },
+					MarkviewVSCodeCodeLabel = { fg = "#636b78", bg = "#16191e", italic = true },
+					MarkviewVSCodeInlineCode = { fg = "#d7ba7d", bg = "#262b33" },
+					MarkviewVSCodeQuoteBorder = { fg = "#007acc", bg = "#242931" },
+					MarkviewVSCodeQuoteBg = { bg = "#242931" },
+					MarkviewVSCodeLink = { fg = "#4fa6ed", underline = true },
+					MarkviewVSCodeList = { fg = "#a0a8b7" },
+					MarkviewVSCodeCheckChecked = { fg = "#4fa6ed" },
+					MarkviewVSCodeCheckUnchecked = { fg = "#636b78" },
+					MarkviewVSCodeTableBorder = { fg = "#3e4451" },
+				}
+				for name, val in pairs(hls) do
+					vim.api.nvim_set_hl(0, name, val)
+				end
+			end
+
+			require("markview").setup(opts)
+			apply_vscode_highlights()
+
+			vim.api.nvim_create_autocmd("ColorScheme", {
+				group = vim.api.nvim_create_augroup("MarkviewVSCodeHighlights", { clear = true }),
+				callback = apply_vscode_highlights,
+			})
+		end,
 	},
 }

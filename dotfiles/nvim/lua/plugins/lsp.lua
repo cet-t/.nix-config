@@ -143,6 +143,17 @@ return {
 				})
 				vim.lsp.enable("eslint")
 			end
+
+			-- Nushell
+			if vim.fn.executable("nu") == 1 then
+				vim.lsp.config("nushell", {
+					on_attach = on_attach,
+					capabilities = caps,
+					cmd = { "nu", "--lsp" },
+					filetypes = { "nu" },
+				})
+				vim.lsp.enable("nushell")
+			end
 		end,
 	},
 }
