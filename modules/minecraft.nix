@@ -1,7 +1,7 @@
 # Minecraft サーバーを複数台動かすためのモジュール。
 # サーバーごとに minecraft-<name>.service / /var/lib/minecraft-<name> / tmux セッションを作る。
 # jar とワールドデータは /var/lib/minecraft-<name>/ に手動で配置する（jar が無ければ起動しない）。
-# コンソール: mcon ls / mcon a [-t name]   (C-a d で detach)
+# 操作: mcon ls / mcon run|stop|restart [-t name] / mcon a [-t name] (C-a d で detach) / mcon log [-t name]
 { config, lib, pkgs, ... }:
 
 let
@@ -215,7 +215,7 @@ let
       };
     };
 
-  # tmux 風のコンソール操作: mcon ls / mcon a [-t name] / mcon log [-t name] [-f] [-n N]
+  # サーバー管理・コンソール操作: mcon ls / run / stop / restart / a / log
   console = pkgs.writeShellScriptBin "mcon" ''
     servers=(${lib.escapeShellArgs names})
     declare -A ports=(${lib.concatStringsSep " " (lib.mapAttrsToList (n: s: "[${n}]=${lib.escapeShellArg (toString s.port + lib.optionalString (s.bedrockPort != null) ", bedrock ${toString s.bedrockPort}")}") servers)})
@@ -223,6 +223,9 @@ let
     usage() {
       cat >&2 <<USAGE
     usage: mcon ls                         サーバー一覧と状態を表示
+           mcon run [-t <name>]            サーバーを起動（start でも可）
+           mcon stop [-t <name>]           サーバーを停止
+           mcon restart [-t <name>]        サーバーを再起動
            mcon a [-t <name>]              コンソールに入る（C-a d で抜ける）
            mcon log [-t <name>] [-f] [-n N]
                                            ゲームログを表示（-f: 追従, -n: 行数, 既定 50）
@@ -248,6 +251,22 @@ let
       fi
     }
 
+    parse_target() {
+      local opt target=""
+      OPTIND=1
+      while getopts "t:" opt; do
+        case "$opt" in
+          t) target="$OPTARG" ;;
+          *) usage; exit 1 ;;
+        esac
+      done
+      shift $((OPTIND - 1))
+      if [ $# -gt 0 ]; then
+        echo "mcon: unexpected argument: $1" >&2; usage; exit 1
+      fi
+      resolve "$target"
+    }
+
     cmd="''${1:-}"
     [ $# -gt 0 ] && shift
 
@@ -257,15 +276,33 @@ let
           echo "$n: port ''${ports[$n]} ($(status "$n"))"
         done
         ;;
+      run|start)
+        parse_target "$@"
+        sudo ${config.systemd.package}/bin/systemctl start "minecraft-$name" || exit $?
+        st="$(status "$name")"
+        if [ "$st" != active ]; then
+          echo "mcon: $name を起動できませんでした ($st)。jar の配置や mcon log -t $name を確認してください" >&2
+          exit 1
+        fi
+        echo "$name: $st"
+        ;;
+      stop)
+        parse_target "$@"
+        sudo ${config.systemd.package}/bin/systemctl stop "minecraft-$name" || exit $?
+        echo "$name: $(status "$name")"
+        ;;
+      restart)
+        parse_target "$@"
+        sudo ${config.systemd.package}/bin/systemctl restart "minecraft-$name" || exit $?
+        st="$(status "$name")"
+        if [ "$st" != active ]; then
+          echo "mcon: $name を再起動できませんでした ($st)。jar の配置や mcon log -t $name を確認してください" >&2
+          exit 1
+        fi
+        echo "$name: $st"
+        ;;
       a|at|attach|attach-session)
-        target=""
-        while getopts "t:" opt; do
-          case "$opt" in
-            t) target="$OPTARG" ;;
-            *) usage; exit 1 ;;
-          esac
-        done
-        resolve "$target"
+        parse_target "$@"
         st="$(status "$name")"
         if [ "$st" != active ]; then
           echo "mcon: $name is not running ($st)。理由は mcon log -t $name で確認" >&2; exit 1
