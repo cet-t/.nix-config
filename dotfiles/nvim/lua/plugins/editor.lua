@@ -442,19 +442,19 @@ return {
 					marker_minus = {
 						add_padding = true,
 						conceal_on_checkboxes = true,
-						text = "•",
+						text = "-",
 						hl = "MarkviewVSCodeList",
 					},
 					marker_plus = {
 						add_padding = true,
 						conceal_on_checkboxes = true,
-						text = "•",
+						text = "-",
 						hl = "MarkviewVSCodeList",
 					},
 					marker_star = {
 						add_padding = true,
 						conceal_on_checkboxes = true,
-						text = "•",
+						text = "-",
 						hl = "MarkviewVSCodeList",
 					},
 					marker_dot = {
