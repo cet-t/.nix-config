@@ -37,6 +37,12 @@ return {
 				"c",
 				"cpp",
 				"regex",
+				"javascript",
+				"typescript",
+				"tsx",
+				"jsdoc",
+				"html",
+				"css",
 			}
 
             require("nvim-treesitter.install").compilers = {
@@ -53,13 +59,21 @@ return {
 					"markdown",
 					"bash",
 					"json",
+					"jsonc",
 					"yaml",
 					"c",
 					"cpp",
+					"javascript",
+					"javascriptreact",
+					"typescript",
+					"typescriptreact",
+					"html",
+					"css",
 				},
 				callback = function(ev)
-					vim.treesitter.start(ev.buf)
-					vim.bo[ev.buf].indentexpr = "v:lua.require'nvim-treesitter'.indentexpr()"
+					if pcall(vim.treesitter.start, ev.buf) then
+						vim.bo[ev.buf].indentexpr = "v:lua.require'nvim-treesitter'.indentexpr()"
+					end
 				end,
 			})
 

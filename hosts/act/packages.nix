@@ -26,6 +26,9 @@
     clang
     rustup
     nodejs_26
+    typescript
+    typescript-language-server
+    vscode-langservers-extracted
 
     tree-sitter
     fzf
