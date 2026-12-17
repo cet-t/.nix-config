@@ -24,6 +24,7 @@
     floorp-bin
     taskman
     clang
+    clang-tools
     rustup
     nodejs_26
     typescript

@@ -70,8 +70,15 @@ return {
 			if vim.fn.executable("clangd") == 1 then
 				vim.lsp.config("clangd", {
 					cmd = { "clangd", "--background-index", "--clang-tidy", "--header-insertion=iwyu" },
-					filetypes = { "c", "cpp", "objc", "objcpp" },
-					root_markers = { "compile_commands.json", "CMakeLists.txt", ".git" },
+					root_markers = {
+						".clangd",
+						".clang-tidy",
+						".clang-format",
+						"compile_commands.json",
+						"compile_flags.txt",
+						"CMakeLists.txt",
+						".git",
+					},
 				})
 				vim.lsp.enable("clangd")
 			end
