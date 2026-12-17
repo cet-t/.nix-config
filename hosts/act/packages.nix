@@ -49,5 +49,6 @@
     tmux
     fastfetch
     wl-clipboard
+    p7zip
   ];
 }
