@@ -9,7 +9,6 @@
 
     gh
     gitui
-    floorp-bin
     taskman
     clang
     clang-tools
