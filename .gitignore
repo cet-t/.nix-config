@@ -2,11 +2,11 @@
 
 !.gitignore
 !*/
-!AGENTS.md
 !*.nix
+!AGENTS.md
 !flake.lock
 !rebuild.nu
 !rebuild-config.sh
 !reload-home-manager.sh
-!pkgs/claude-code/manifest.json
-!pkgs/claude-code/update.sh
+!pkgs/
+!pkgs/.gitkeep
