@@ -10,6 +10,7 @@
     gh
     gitui
     taskman
+    cmake
     clang
     clang-tools
     rustup
@@ -37,5 +38,7 @@
     fastfetch
     wl-clipboard
     p7zip
+
+    distrobox
   ];
 }

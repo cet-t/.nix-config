@@ -125,5 +125,10 @@
 
   environment.localBinInPath = true;
 
+  virtualisation.podman = {
+    enable = true;
+    dockerCompat = true;
+  };
+
   system.stateVersion = "26.05";
 }
