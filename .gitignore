@@ -6,8 +6,5 @@
 !*.nix
 !AGENTS.md
 !flake.lock
-!rebuild.nu
-!rebuild-config.sh
-!reload-home-manager.sh
-!pkgs/
-!pkgs/.gitkeep
+!nix-man.sh
+!**/.gitkeep
