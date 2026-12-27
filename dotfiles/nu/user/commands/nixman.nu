@@ -1,19 +1,35 @@
+# Manage NixOS and Home Manager operations.
 export def nix-man [] {
   help nix-man
 }
 
-def cvt_flake [p: path, h: string] {
-  $"($p)#($h)"
+# Build a flake reference in "<path>#<host>" format.
+def cvt_flake [
+  path: path # Path to the flake directory
+  host: string # Target host name
+] {
+  $"($path)#($host)"
 }
 
-export def "nix-man homemgr" [user: string] {
-  (sudo systemctl restart $"home-manager-($user).service")
+# Restart the Home Manager systemd service for a user.
+export def "nix-man homemgr" [
+  host: string # Target host name
+] {
+  (sudo systemctl restart $"home-manager-($host).service")
 }
 
-export def "nix-man switch" [host: string, --path(-p): path = "."] {
+# Rebuild and switch to the specified NixOS flake configuration.
+export def "nix-man switch" [
+  host: string # Target host name
+  --path(-p): path = "." # Path to the flake directory
+] {
   (nixos-rebuild switch --flake (cvt_flake $path $host) --sudo)
 }
 
-export def "nix-man boot" [host: string, --path(-p): path = "."] {
+# Rebuild the specified NixOS flake configuration for the next boot.
+export def "nix-man boot" [
+  host: string # Target host name
+  --path(-p): path = "." # Path to the flake directory
+] {
   (nixos-rebuild boot --flake (cvt_flake $path $host) --sudo)
 }
