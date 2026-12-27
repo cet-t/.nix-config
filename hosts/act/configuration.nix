@@ -53,9 +53,6 @@
   systemd.targets.suspend.enable = false;
   systemd.targets.hibernate.enable = false;
   systemd.targets.hybrid-sleep.enable = false;
-  systemd.tmpfiles.rules = [
-    "Z /var/lib/minecraft-* 2770 minecraft minecraft -"
-  ];
 
   services.printing.enable = true;
 

@@ -1,6 +1,6 @@
 # Minecraft サーバーを複数台動かすためのモジュール。
-# サーバーごとに minecraft-<name>.service / /var/lib/minecraft-<name> / tmux セッションを作る。
-# jar とワールドデータは /var/lib/minecraft-<name>/ に手動で配置する（jar が無ければ起動しない）。
+# サーバーごとに minecraft-<name>.service / /var/lib/servers/minecraft/<name> / tmux セッションを作る。
+# jar とワールドデータは /var/lib/servers/minecraft/<name>/ に手動で配置する（jar が無ければ起動しない）。
 # 操作: mcon ls / mcon run|stop|restart [-t name] / mcon a [-t name] (C-a d で detach) / mcon log [-t name]
 { config, lib, pkgs, ... }:
 
@@ -11,7 +11,7 @@ let
   servers = lib.filterAttrs (_: s: s.enable) cfg;
   names = lib.attrNames servers;
 
-  dataDir = name: "/var/lib/minecraft-${name}";
+  dataDir = name: "/var/lib/servers/minecraft/${name}";
   runDir = name: "/run/minecraft-${name}";
   tmuxFor = name: "${pkgs.tmux}/bin/tmux -S ${runDir name}/tmux.sock";
 
@@ -126,6 +126,21 @@ let
         "-Duser.home=${dir}"
       ] ++ s.jvmArgs ++ [ "-jar" s.jar "nogui" ]);
 
+      # 起動前にデータディレクトリの所有者・権限・ACL を自動補正する（+ 付きで root 実行）
+      # - プラグインやワールドを mv / 展開しても手動 chmod/chown を不要にする
+      # - SUID/SGID ビットが残っていると RestrictSUIDSGID=true と衝突するため自動で落とす
+      # - すでに整っているファイルには触れないため起動時のオーバーヘッドは最小限
+      fixPerms = pkgs.writeShellScript "minecraft-${name}-fix-perms" ''
+        ${pkgs.findutils}/bin/find ${dir} \( ! -user minecraft -o ! -group minecraft \) \
+          -exec ${pkgs.coreutils}/bin/chown -h minecraft:minecraft {} +
+        ${pkgs.findutils}/bin/find ${dir} -type d ! -perm 0770 \
+          -exec ${pkgs.coreutils}/bin/chmod u=rwx,g=rwx,o=,ug-s {} +
+        ${pkgs.findutils}/bin/find ${dir} -type f \( ! -perm -0660 -o -perm /6007 \) \
+          -exec ${pkgs.coreutils}/bin/chmod u+rw,g+rw,o-rwx,ug-s {} +
+        ${pkgs.findutils}/bin/find ${dir} -type d \
+          -exec ${pkgs.acl}/bin/setfacl -m d:g:minecraft:rwX,g:minecraft:rwX {} +
+      '';
+
       # 起動前の準備
       # - server.properties の Nix 管理項目を上書きする（初回でファイルが無ければ作る。
       #   残りの項目はサーバーが既定値で補う）
@@ -190,11 +205,16 @@ let
       serviceConfig = {
         User = "minecraft";
         Group = "minecraft";
-        StateDirectory = "minecraft-${name}";
+        StateDirectory = "servers/minecraft/${name}";
+        StateDirectoryMode = "0770";
         RuntimeDirectory = "minecraft-${name}";
+        UMask = "0007";
         WorkingDirectory = dir;
         Environment = [ "HOME=${dir}" ];
-        ExecStartPre = prepare;
+        ExecStartPre = [
+          "+${fixPerms}"
+          prepare
+        ];
         ExecStart = startScript;
         ExecStop = stopScript;
 
@@ -359,7 +379,15 @@ in
 
     # jar を置く前でもデータディレクトリが存在するように
     # （StateDirectory は起動時にしか作られず、jar が無いと起動しないため）
-    systemd.tmpfiles.rules = map (name: "d ${dataDir name} 0700 minecraft minecraft -") names;
+    # 初回配置前から minecraft グループで書き込めるようトップディレクトリへ既定 ACL を付与する
+    # （配下の補正・SGID 除去は起動前の fixPerms が自動で行う）
+    systemd.tmpfiles.rules = [
+      "d /var/lib/servers 0755 root root -"
+      "d /var/lib/servers/minecraft 0755 root root -"
+    ] ++ lib.concatMap (name: [
+      "d ${dataDir name} 0770 minecraft minecraft -"
+      "a+ ${dataDir name} - - - - d:g:minecraft:rwX,g:minecraft:rwX"
+    ]) names;
 
     networking.firewall =
       let
