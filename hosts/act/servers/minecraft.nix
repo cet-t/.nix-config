@@ -9,16 +9,17 @@
     forge = {
       jar = "mohist-1.20.1-46ca7304-server.jar";
       java = pkgs.jdk17;
-      memory = "4G";
-      memoryMax = "6G";
+      memory = "2G";
+      memoryMax = "4G";
       port = 25565;
+      whitelist = true;
     };
 
     roujinkaix = {
       jar = "paper-26.3-273.jar";
       java = pkgs.jdk25; # Paper 26.3 は Java 25 以上
-      memory = "3G";
-      memoryMax = "5G";
+      memory = "4G";
+      memoryMax = "6G";
       port = 25566;
       bedrockPort = 19132;
       jvmArgs = [
