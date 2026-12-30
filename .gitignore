@@ -1,12 +1,15 @@
 *
 
+!*/
 !.gitignore
 !.gitmodules
+!**/.gitkeep
+
 !README.md
-!*/
-!dotfiles/nu
-!*.nix
 !AGENTS.md
+
+!*.nix
 !flake.lock
 !nix-man.sh
-!**/.gitkeep
+
+!dotfiles/nu

@@ -37,3 +37,5 @@ module nixman {
 }
 
 use nixman *
+
+alias grep = rg
