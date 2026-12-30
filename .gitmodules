@@ -1,0 +1,3 @@
+[submodule "dotfiles/nu"]
+	path = dotfiles/nu
+	url = git@github.com:cet-t/nu-config.git

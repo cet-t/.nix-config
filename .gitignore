@@ -1,8 +1,10 @@
 *
 
 !.gitignore
+!.gitmodules
 !README.md
 !*/
+!dotfiles/nu
 !*.nix
 !AGENTS.md
 !flake.lock
