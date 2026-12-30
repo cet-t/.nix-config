@@ -3,10 +3,10 @@ export-env {
 
   let indicator = if (is-admin) { "# " } else { "$ " };
   $env.PROMPT_INDICATOR = $indicator;
-  $env.PROMPT_INDICATOR_VI_INSERT = "> "
+  $env.PROMPT_INDICATOR_VI_INSERT = $"(ansi white)>(ansi reset) "
   $env.PROMPT_INDICATOR_VI_NORMAL = $indicator;
   $env.PROMPT_COMMAND = {||
-    let host = (hostname);
+    let host = (sys host).hostname;
     let user = ($env.USER? | default (whoami | str trim));
     let home = $nu.home-dir;
     let dir = if ($env.PWD | str starts-with $home) {
@@ -15,8 +15,9 @@ export-env {
       $env.PWD
     };
     
-    # cet@cetnix:~>
-    $"(ansi green)($user)(ansi reset)@(ansi grey)($host)(ansi reset):(ansi cyan)($dir)(ansi reset)"
+    # [nix_os] cet@cetnix ~>
+    let name = (sys host).name | str snake-case
+    $"(ansi reset)[(ansi grey)($name)(ansi reset)] (ansi cyan)($user)(ansi reset)@(ansi darkcyan)($host)(ansi reset) (ansi cyan)($dir)(ansi reset)"
   }
 
   $env.PROMPT_COMMAND_RIGHT = {||
