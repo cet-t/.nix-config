@@ -39,3 +39,4 @@ module nixman {
 use nixman *
 
 alias grep = rg
+alias nano = nvim
